@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.3.0] — unreleased
+
+### Added
+
+**Ubuntu support (initial, best-effort)**
+- `ping-balloon start`, `notify complete`, `notify permission`, and Claude Code hooks work on Ubuntu 22.04/24.04 with GNOME
+- Terminal focus on bubble click is best-effort — requires `wmctrl` or `xdotool` (see below)
+- Notification sounds, auto-hide timers, and bubble dismiss behavior are unchanged
+
+**Linux terminal focus in `electron/focus-terminal.js`**
+- Added `focusLinux()` (Ubuntu-focused) dispatched by `focusTerminal()` when `process.platform === 'linux'`
+- Focus strategy, in order:
+  1. `PING_BALLOON_FOCUS_CMD` — run custom shell command if env var is set; on success returns `{ ok: true, app: "custom" }`
+  2. `wmctrl -a <name>` — tries Terminal, GNOME Terminal, gnome-terminal, Visual Studio Code, Code
+  3. `xdotool search --class <class>` + `windowactivate --sync` — tries gnome-terminal, org.gnome.Terminal, code, Code
+  4. Returns `{ ok: false, error: "..." }` with install guidance if nothing works
+- No new terminal is opened — only existing windows are targeted
+
+**`PING_BALLOON_FOCUS_CMD` environment variable**
+- Custom shell command that overrides all built-in focus logic on Ubuntu/Linux
+- Example: `PING_BALLOON_FOCUS_CMD='wmctrl -a Terminal' ping-balloon start`
+
+**Ubuntu doctor checks in `bin/agent-ping.js`**
+- On Linux, `ping-balloon doctor` shows: `XDG_SESSION_TYPE`, `wmctrl`, `xdotool`, `PING_BALLOON_FOCUS_CMD`
+- wmctrl, xdotool, and PING_BALLOON_FOCUS_CMD are marked optional — their absence does not fail the doctor exit code
+- If `XDG_SESSION_TYPE=wayland`, shows a note that Wayland may restrict window focusing
+
+**Ubuntu documentation in README**
+- New "Ubuntu" subsection under Terminal Focus with install steps, optional dependencies (`wmctrl`, `xdotool`), `PING_BALLOON_FOCUS_CMD` usage, Wayland notes, and sample `doctor` output
+- Ubuntu manual test checklist items added
+- Updated Requirements and Known Limitations sections
+
+---
+
 ## [0.2.0] — 2026-05-23
 
 ### Summary

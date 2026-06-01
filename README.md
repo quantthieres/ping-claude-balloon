@@ -30,6 +30,7 @@
 [![Claude Code](https://img.shields.io/badge/Claude%20Code-hooks-8A2BE2)](https://github.com/quantthieres/ping-claude-balloon)
 [![macOS](https://img.shields.io/badge/macOS-supported-black)](https://github.com/quantthieres/ping-claude-balloon)
 [![Windows](https://img.shields.io/badge/Windows-best--effort-0078D4)](https://github.com/quantthieres/ping-claude-balloon)
+[![Ubuntu](https://img.shields.io/badge/Ubuntu-best--effort-E95420)](https://github.com/quantthieres/ping-claude-balloon)
 
 > Ping Balloon — desktop notification bubble for terminal coding agents.
 
@@ -124,10 +125,8 @@ For everyday use the global install (`npm install -g`) is simpler.
 ## Requirements
 
 - **Node.js** >= 18
-- **macOS** (10.15+) or **Windows** (10+)
+- **macOS** (10.15+), **Windows** (10+), or **Ubuntu** (22.04 / 24.04 with GNOME)
 - [Claude Code](https://claude.ai/code) for hook integration (optional but recommended)
-
-> Linux is not tested. The Electron window may open but terminal focus is not implemented.
 
 ---
 
@@ -244,6 +243,7 @@ Set these before starting Ping Balloon or before running a hook.
 | `PING_BALLOON_SOUND=0` | sound on | Silence all notification sounds |
 | `PING_BALLOON_SHOW_WAITING=1` | suppressed | Show the waiting bubble for generic Claude Code notifications |
 | `AGENT_PING_HOOK_DEBUG=1` | off | Append debug JSON to `.claude/agent-ping-hook-debug.log` |
+| `PING_BALLOON_FOCUS_CMD` | — | Custom shell command used instead of built-in focus logic on Ubuntu/Linux |
 
 ### Disabling sounds
 
@@ -295,6 +295,66 @@ Apps tried in order:
 | 4 | Visual Studio Code |
 
 Uses PowerShell `AppActivate` by PID. The Windows foreground lock may cause the app to flash in the taskbar rather than fully focus.
+
+### Ubuntu
+
+Ubuntu 22.04 and 24.04 with GNOME are the initial targets. Other distributions may work but are not tested.
+
+#### Install
+
+```bash
+npm install -g @quantthieres/ping-balloon@latest
+```
+
+#### Usage
+
+```bash
+ping-balloon start
+ping-balloon notify complete
+ping-balloon notify permission
+```
+
+#### Optional dependencies for terminal focus
+
+Without these tools the bubble will still appear and can be dismissed manually, but clicking it will not focus your terminal.
+
+```bash
+sudo apt update
+sudo apt install -y wmctrl xdotool
+```
+
+Focus is attempted in this order:
+
+1. `PING_BALLOON_FOCUS_CMD` (if set) — run as a custom shell command
+2. `wmctrl -a <name>` — tries GNOME Terminal, Terminal, Visual Studio Code, Code
+3. `xdotool search --class <class>` + `windowactivate` — tries gnome-terminal, org.gnome.Terminal, code, Code
+4. Returns `ok: false` with guidance if nothing works
+
+#### Custom focus command
+
+Use `PING_BALLOON_FOCUS_CMD` to override the built-in logic with any shell command you prefer:
+
+```bash
+PING_BALLOON_FOCUS_CMD='wmctrl -a Terminal' ping-balloon start
+```
+
+#### Wayland
+
+Wayland restricts which applications can raise windows belonging to other processes. If focus does not work on Wayland, install `wmctrl` or `xdotool`, or set `PING_BALLOON_FOCUS_CMD`. Notifications will still appear and sounds will still play regardless of whether focus succeeds.
+
+#### `ping-balloon doctor` on Ubuntu
+
+`doctor` shows Ubuntu-specific checks:
+
+```
+✓  Platform: linux x64  6.8.0-57-generic
+✓  XDG_SESSION_TYPE: x11
+✓  wmctrl: available
+✗  xdotool: missing  optional — sudo apt install -y xdotool
+✓  PING_BALLOON_FOCUS_CMD: not set (optional)
+```
+
+Optional checks (wmctrl, xdotool, PING_BALLOON_FOCUS_CMD) are shown but do not cause `doctor` to exit with an error.
 
 ---
 
@@ -356,6 +416,15 @@ Use this checklist before tagging a release.
 - [ ] Claude Code `Stop` hook → complete bubble
 - [ ] `ping-balloon hooks uninstall` removes entries cleanly
 
+**Bubble click — terminal focus** (Ubuntu, manual — requires Ubuntu machine)
+- [ ] `wmctrl` and/or `xdotool` installed
+- [ ] Single click on the bubble body attempts terminal focus
+- [ ] If wmctrl or xdotool finds a window → terminal comes to front, bubble hides
+- [ ] If neither tool is available → bubble stays visible, error logged
+- [ ] `PING_BALLOON_FOCUS_CMD='wmctrl -a Terminal' ping-balloon start` → custom command used on click
+- [ ] `ping-balloon doctor` on Ubuntu shows XDG_SESSION_TYPE, wmctrl, xdotool, PING_BALLOON_FOCUS_CMD
+- [ ] On Wayland (`XDG_SESSION_TYPE=wayland`), doctor shows Wayland note
+
 **CLI edge cases**
 - [ ] `ping-balloon notify invalid` → error, exit 1
 - [ ] `ping-balloon foobar` → "Unknown command", exit 1
@@ -364,7 +433,7 @@ Use this checklist before tagging a release.
 
 **Package**
 - [ ] `npm pack --dry-run` lists only expected files (no `src/`, `node_modules/`, `.claude/`)
-- [ ] Version shown is `0.2.0`
+- [ ] Version shown is `0.3.0`
 
 ---
 
@@ -377,7 +446,8 @@ Use this checklist before tagging a release.
 - **macOS Automation permission** must be granted to Ping Balloon on first use for terminal focus to work. macOS will show a permission dialog automatically.
 - **Windows terminal focus** is best-effort — the foreground lock may cause the app to flash in the taskbar rather than fully focus.
 - **Notification sound** depends on OS audio output being available and not muted at the system level.
-- **Linux** is not tested. The Electron window may open but terminal focus is not implemented.
+- **Ubuntu terminal focus** is best-effort — requires `wmctrl` or `xdotool`, or a custom `PING_BALLOON_FOCUS_CMD`. Wayland may restrict focus further. See [Ubuntu](#ubuntu).
+- **Other Linux distributions** are not tested. The Electron window may open but terminal focus is not implemented beyond Ubuntu.
 - **Fixed port** — the server runs on 47321. If that port is in use, the server will fail silently.
 - **Internal identifiers** (`"app":"agent-ping"` in the HTTP response, `agent-ping-hook-debug.log`, `AGENT_PING_HOOK_DEBUG`) are legacy names kept for backward compatibility.
 
@@ -402,7 +472,7 @@ agent-ping-desktop/
 ├── electron/
 │   ├── main.js                  ← Electron main process + HTTP server
 │   ├── preload.js               ← IPC bridge (contextBridge)
-│   └── focus-terminal.js        ← macOS / Windows terminal focus
+│   └── focus-terminal.js        ← macOS / Windows / Ubuntu terminal focus
 ├── scripts/
 │   ├── claude-hook-notify.js    ← Hook entry point (reads stdin, routes state)
 │   ├── electron-dev.js          ← Cross-platform Electron dev launcher
