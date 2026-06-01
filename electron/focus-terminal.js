@@ -19,6 +19,11 @@ const WINDOWS_APPS = [
   { names: ['Code'],                 displayName: 'VS Code' },
 ];
 
+// Ubuntu/Linux: window titles for wmctrl, WM_CLASS values for xdotool.
+// Ubuntu 22.04/24.04 with GNOME is the primary target; other distros are best-effort.
+const LINUX_WMCTRL_NAMES    = ['Terminal', 'GNOME Terminal', 'gnome-terminal', 'Visual Studio Code', 'Code'];
+const LINUX_XDOTOOL_CLASSES = ['gnome-terminal', 'org.gnome.Terminal', 'code', 'Code'];
+
 function execP(cmd, args, opts = {}) {
   return new Promise((resolve, reject) => {
     execFile(cmd, args, { timeout: 3000, ...opts }, (err, stdout, stderr) => {
@@ -129,11 +134,61 @@ async function focusWindows(preferredApp) {
   return { ok: true, app: result };
 }
 
+// ── Ubuntu / Linux ────────────────────────────────────────────────────────────
+// Ubuntu 22.04/24.04 with GNOME is the primary target. Focus is best-effort:
+// wmctrl and xdotool must be installed separately. Wayland may restrict focus.
+
+async function focusLinux() {
+  // a. Custom command — PING_BALLOON_FOCUS_CMD overrides all built-in logic.
+  const customCmd = process.env.PING_BALLOON_FOCUS_CMD;
+  if (customCmd) {
+    try {
+      await execP('sh', ['-c', customCmd]);
+      console.log('[ping-balloon] focused via PING_BALLOON_FOCUS_CMD');
+      return { ok: true, app: 'custom' };
+    } catch (err) {
+      console.warn('[ping-balloon] PING_BALLOON_FOCUS_CMD failed:', err.message);
+    }
+  }
+
+  // b. wmctrl — match window by title substring.
+  for (const name of LINUX_WMCTRL_NAMES) {
+    try {
+      await execP('wmctrl', ['-a', name]);
+      console.log(`[ping-balloon] focused via wmctrl: ${name}`);
+      return { ok: true, app: name };
+    } catch {
+      // wmctrl not installed or window not found — try next
+    }
+  }
+
+  // c. xdotool — match window by WM_CLASS.
+  for (const cls of LINUX_XDOTOOL_CLASSES) {
+    try {
+      const out = await execP('xdotool', ['search', '--class', cls]);
+      const wid = out.split('\n')[0].trim();
+      if (wid) {
+        await execP('xdotool', ['windowactivate', '--sync', wid]);
+        console.log(`[ping-balloon] focused via xdotool class: ${cls}`);
+        return { ok: true, app: cls };
+      }
+    } catch {
+      // xdotool not installed or class not found — try next
+    }
+  }
+
+  return {
+    ok: false,
+    error: 'Ubuntu focus is best-effort. Install wmctrl/xdotool or set PING_BALLOON_FOCUS_CMD.',
+  };
+}
+
 // ── Entry point ───────────────────────────────────────────────────────────────
 
 async function focusTerminal(preferredApp) {
   if (process.platform === 'darwin') return focusMacOS(preferredApp);
   if (process.platform === 'win32')  return focusWindows(preferredApp);
+  if (process.platform === 'linux')  return focusLinux();
   return { ok: false, error: `Platform "${process.platform}" not yet supported` };
 }
 

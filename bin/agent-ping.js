@@ -214,8 +214,8 @@ function cmdHooks(args) {
 async function cmdDoctor() {
   const checks = [];
 
-  function check(label, ok, detail = '') {
-    checks.push({ label, ok, detail });
+  function check(label, ok, detail = '', optional = false) {
+    checks.push({ label, ok, detail, optional });
   }
 
   // Node.js version
@@ -228,6 +228,34 @@ async function cmdDoctor() {
 
   // Platform
   check(`Platform: ${os.platform()} ${os.arch()}`, true, os.release());
+
+  // Ubuntu/Linux — informational checks for focus tooling (all optional)
+  if (os.platform() === 'linux') {
+    const sessionType = process.env.XDG_SESSION_TYPE || 'not set';
+    check(`XDG_SESSION_TYPE: ${sessionType}`, true, '');
+
+    const wmctrlAvail = spawnSync('which', ['wmctrl'], { stdio: 'pipe' }).status === 0;
+    check('wmctrl', wmctrlAvail, wmctrlAvail ? '' : 'optional — sudo apt install -y wmctrl', true);
+
+    const xdotoolAvail = spawnSync('which', ['xdotool'], { stdio: 'pipe' }).status === 0;
+    check('xdotool', xdotoolAvail, xdotoolAvail ? '' : 'optional — sudo apt install -y xdotool', true);
+
+    const focusCmd = process.env.PING_BALLOON_FOCUS_CMD;
+    check(
+      'PING_BALLOON_FOCUS_CMD',
+      !!focusCmd,
+      focusCmd || 'not set (optional — overrides default focus logic)',
+      true,
+    );
+
+    if (sessionType === 'wayland') {
+      check(
+        'Wayland: may restrict window focusing',
+        true,
+        'Install wmctrl/xdotool or set PING_BALLOON_FOCUS_CMD if focus does not work',
+      );
+    }
+  }
 
   // package.json
   check('package.json', fs.existsSync(path.join(ROOT, 'package.json')));
@@ -321,7 +349,7 @@ async function cmdDoctor() {
   }
   console.log('');
 
-  const failed = checks.filter((c) => !c.ok).length;
+  const failed = checks.filter((c) => !c.ok && !c.optional).length;
   if (failed === 0) {
     console.log('All checks passed.');
   } else {
