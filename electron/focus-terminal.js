@@ -138,7 +138,7 @@ async function focusWindows(preferredApp) {
 // Ubuntu 22.04/24.04 with GNOME is the primary target. Focus is best-effort:
 // wmctrl and xdotool must be installed separately. Wayland may restrict focus.
 
-async function focusLinux() {
+async function focusLinux(preferredApp) {
   // a. Custom command — PING_BALLOON_FOCUS_CMD overrides all built-in logic.
   const customCmd = process.env.PING_BALLOON_FOCUS_CMD;
   if (customCmd) {
@@ -151,8 +151,23 @@ async function focusLinux() {
     }
   }
 
+  let wmctrlNames    = [...LINUX_WMCTRL_NAMES];
+  let xdotoolClasses = [...LINUX_XDOTOOL_CLASSES];
+
+  // Promote VS Code to the front of both lists when requested.
+  if (preferredApp === 'VS Code') {
+    wmctrlNames = [
+      ...wmctrlNames.filter((n) => n === 'Visual Studio Code' || n === 'Code'),
+      ...wmctrlNames.filter((n) => n !== 'Visual Studio Code' && n !== 'Code'),
+    ];
+    xdotoolClasses = [
+      ...xdotoolClasses.filter((c) => c === 'code' || c === 'Code'),
+      ...xdotoolClasses.filter((c) => c !== 'code' && c !== 'Code'),
+    ];
+  }
+
   // b. wmctrl — match window by title substring.
-  for (const name of LINUX_WMCTRL_NAMES) {
+  for (const name of wmctrlNames) {
     try {
       await execP('wmctrl', ['-a', name]);
       console.log(`[ping-balloon] focused via wmctrl: ${name}`);
@@ -163,7 +178,7 @@ async function focusLinux() {
   }
 
   // c. xdotool — match window by WM_CLASS.
-  for (const cls of LINUX_XDOTOOL_CLASSES) {
+  for (const cls of xdotoolClasses) {
     try {
       const out = await execP('xdotool', ['search', '--class', cls]);
       const wid = out.split('\n')[0].trim();
@@ -185,10 +200,22 @@ async function focusLinux() {
 
 // ── Entry point ───────────────────────────────────────────────────────────────
 
+/**
+ * Focus the preferred terminal or editor.
+ *
+ * preferredApp — explicit override (e.g. from IPC call).
+ *                When omitted, falls back to PING_BALLOON_FOCUS_TARGET env var.
+ *                'vscode' / 'VS Code' → promote VS Code to the top of the search order.
+ */
 async function focusTerminal(preferredApp) {
-  if (process.platform === 'darwin') return focusMacOS(preferredApp);
-  if (process.platform === 'win32')  return focusWindows(preferredApp);
-  if (process.platform === 'linux')  return focusLinux();
+  // Resolve from env when not explicitly supplied.
+  const target   = preferredApp ?? process.env.PING_BALLOON_FOCUS_TARGET;
+  // Normalise 'vscode' shorthand to the display name used by each platform list.
+  const resolved = (target === 'vscode') ? 'VS Code' : target;
+
+  if (process.platform === 'darwin') return focusMacOS(resolved);
+  if (process.platform === 'win32')  return focusWindows(resolved);
+  if (process.platform === 'linux')  return focusLinux(resolved);
   return { ok: false, error: `Platform "${process.platform}" not yet supported` };
 }
 

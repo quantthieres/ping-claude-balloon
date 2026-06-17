@@ -5,6 +5,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.4.0] — Unreleased
+
+### Added
+
+**Initial VS Code companion extension (`vscode-extension/`)**
+- New `vscode-extension/` folder — local/dev only, not published to the VS Code Marketplace
+- Status bar item shows Ping Balloon running/offline state, refreshed every 30 s; click opens a quick-pick menu
+- Six commands available via Command Palette:
+  - `Ping Balloon: Start` — starts the app detached with `PING_BALLOON_FOCUS_TARGET=vscode`
+  - `Ping Balloon: Check Status` — pings `/health` and shows Running / Offline
+  - `Ping Balloon: Install Claude Code Hooks` — runs `ping-balloon hooks install` in the workspace root
+  - `Ping Balloon: Test Complete Notification` — sends `notify complete`
+  - `Ping Balloon: Test Permission Notification` — sends `notify permission`
+  - `Ping Balloon: Doctor` — prints full diagnostics to the "Ping Balloon" Output Channel
+- `PING_BALLOON_FOCUS_TARGET=vscode` is passed to every `ping-balloon` invocation from the extension
+
+**`PING_BALLOON_FOCUS_TARGET` environment variable**
+- New optional env var for directing bubble-click focus at a specific application
+- `PING_BALLOON_FOCUS_TARGET=vscode` promotes VS Code to the top of the focus order on macOS, Windows, and Ubuntu/Linux
+- Default behaviour (unset) is unchanged — existing focus priority is preserved
+
+**`ping-balloon start --focus <target>`**
+- New optional `--focus <target>` flag for `ping-balloon start`
+- Sets `PING_BALLOON_FOCUS_TARGET` for the launched Electron process
+- Example: `ping-balloon start --focus vscode`
+
+**Doctor — focus target**
+- `ping-balloon doctor` now shows `PING_BALLOON_FOCUS_TARGET` on all platforms (optional check)
+
+---
+
 ## [0.3.0] — unreleased
 
 ### Added

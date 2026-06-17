@@ -1,0 +1,56 @@
+{
+  "name": "ping-balloon-vscode",
+  "displayName": "Ping Balloon",
+  "description": "VS Code companion extension for Ping Balloon desktop notifications",
+  "publisher": "quantthieres",
+  "version": "0.1.0",
+  "private": true,
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other", "Productivity"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/quantthieres/ping-claude-balloon.git"
+  },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "pingBalloon.start",
+        "title": "Ping Balloon: Start"
+      },
+      {
+        "command": "pingBalloon.checkStatus",
+        "title": "Ping Balloon: Check Status"
+      },
+      {
+        "command": "pingBalloon.installHooks",
+        "title": "Ping Balloon: Install Claude Code Hooks"
+      },
+      {
+        "command": "pingBalloon.testComplete",
+        "title": "Ping Balloon: Test Complete Notification"
+      },
+      {
+        "command": "pingBalloon.testPermission",
+        "title": "Ping Balloon: Test Permission Notification"
+      },
+      {
+        "command": "pingBalloon.doctor",
+        "title": "Ping Balloon: Doctor"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "npx @vscode/vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}
