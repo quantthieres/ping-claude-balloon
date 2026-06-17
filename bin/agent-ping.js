@@ -117,7 +117,13 @@ function cmdDev() {
   child.on('exit', (code) => process.exit(code ?? 0));
 }
 
-function cmdStart() {
+function cmdStart(args = []) {
+  // --focus <target>  sets PING_BALLOON_FOCUS_TARGET for the Electron process.
+  const focusIdx = args.indexOf('--focus');
+  if (focusIdx !== -1 && args[focusIdx + 1]) {
+    process.env.PING_BALLOON_FOCUS_TARGET = args[focusIdx + 1];
+  }
+
   const distIndex = path.join(ROOT, 'dist', 'index.html');
   if (!fs.existsSync(distIndex)) {
     console.error(
@@ -128,7 +134,9 @@ function cmdStart() {
     process.exit(1);
   }
 
+  const focusTarget = process.env.PING_BALLOON_FOCUS_TARGET;
   console.log('Starting Ping Balloon (production build)…');
+  if (focusTarget) console.log(`Focus target: ${focusTarget}`);
   console.log('Press Ctrl+C to stop.\n');
 
   const child = spawn(electronBin(), ['.'], { cwd: ROOT, stdio: 'inherit' });
@@ -228,6 +236,15 @@ async function cmdDoctor() {
 
   // Platform
   check(`Platform: ${os.platform()} ${os.arch()}`, true, os.release());
+
+  // Focus target (optional, all platforms)
+  const focusTarget = process.env.PING_BALLOON_FOCUS_TARGET;
+  check(
+    'PING_BALLOON_FOCUS_TARGET',
+    true,
+    focusTarget ? `Focus target: ${focusTarget}` : 'not set (optional)',
+    true,
+  );
 
   // Ubuntu/Linux — informational checks for focus tooling (all optional)
   if (os.platform() === 'linux') {
@@ -367,7 +384,8 @@ Usage:
 
 Commands:
   dev                       Start in dev mode (Vite dev server + Electron, source clone only)
-  start                     Start using the production build in dist/
+  start [--focus <target>]  Start using the production build in dist/
+                              --focus vscode  promote VS Code when bubble is clicked
   health                    Check if the Ping Balloon HTTP server is running
   notify <state> [flags]    Send a notification to the bubble
                               states: complete | waiting | permission
@@ -400,7 +418,7 @@ const [,, cmd, ...rest] = process.argv;
 (async () => {
   switch (cmd) {
     case 'dev':                  cmdDev();             break;
-    case 'start':                cmdStart();           break;
+    case 'start':                cmdStart(rest);        break;
     case 'health':               await cmdHealth();    break;
     case 'notify':               await cmdNotify(rest); break;
     case 'hooks':                cmdHooks(rest);       break;

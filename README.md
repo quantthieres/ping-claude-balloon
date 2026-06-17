@@ -456,6 +456,40 @@ Use this checklist before tagging a release.
 
 ---
 
+## VS Code Integration
+
+The `vscode-extension/` folder contains a companion VS Code extension (local/dev only — not published to the Marketplace).
+
+### What it does
+
+- Shows a **status bar item** (bottom-right) reflecting Ping Balloon's running/offline state, refreshed every 30 s
+- Exposes six **Command Palette commands**: Start, Check Status, Install Claude Code Hooks, Test Complete, Test Permission, Doctor
+- Clicking the status bar opens a **quick-pick menu** with all commands
+- All invocations pass `PING_BALLOON_FOCUS_TARGET=vscode` so the bubble click focuses VS Code first
+
+### VS Code focus target
+
+When `PING_BALLOON_FOCUS_TARGET=vscode` is set, clicking the bubble promotes VS Code to the top of the focus order on macOS, Windows, and Ubuntu/Linux.
+
+You can also set this from the CLI without the extension:
+
+```bash
+ping-balloon start --focus vscode
+# or
+PING_BALLOON_FOCUS_TARGET=vscode ping-balloon start
+```
+
+### Using the extension locally
+
+```bash
+cd vscode-extension
+npm install
+npm run compile
+# Then open the folder in VS Code and press F5 to launch an Extension Development Host.
+```
+
+---
+
 ## Development
 
 ```bash
