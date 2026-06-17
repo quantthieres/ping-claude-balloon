@@ -52,6 +52,23 @@ function showNotInstalled(): void {
   );
 }
 
+/** Returns the first workspace folder path, or undefined if no workspace is open. */
+function getWorkspaceRoot(): string | undefined {
+  return vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+}
+
+/**
+ * Returns the first workspace folder path.
+ * Shows an error message and returns undefined when no workspace is open.
+ */
+function requireWorkspaceRoot(): string | undefined {
+  const root = getWorkspaceRoot();
+  if (!root) {
+    vscode.window.showErrorMessage('No workspace open. Open a project folder first.');
+  }
+  return root;
+}
+
 /** Run ping-balloon and resolve with stdout. Rejects on non-zero exit. */
 function run(args: string[], cwd?: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -83,6 +100,7 @@ function capture(args: string[], cwd?: string): Promise<{ stdout: string; stderr
 
 async function cmdStart(): Promise<void> {
   let errored = false;
+  const cwd = getWorkspaceRoot();
 
   // shell:true handles .cmd resolution on Windows and PATH lookup on all platforms.
   const child = cp.spawn('ping-balloon', ['start'], {
@@ -90,6 +108,7 @@ async function cmdStart(): Promise<void> {
     stdio: 'ignore',
     shell: true,
     env: VSCODE_ENV,
+    ...(cwd ? { cwd } : {}),
   });
 
   child.on('error', (err: NodeJS.ErrnoException) => {
@@ -121,14 +140,11 @@ async function cmdCheckStatus(): Promise<void> {
 }
 
 async function cmdInstallHooks(): Promise<void> {
-  const folders = vscode.workspace.workspaceFolders;
-  if (!folders?.length) {
-    vscode.window.showErrorMessage('No workspace open. Open a project folder first.');
-    return;
-  }
+  const root = requireWorkspaceRoot();
+  if (!root) return;
   try {
-    await run(['hooks', 'install'], folders[0].uri.fsPath);
-    vscode.window.showInformationMessage('Claude Code hooks installed in this workspace.');
+    await run(['hooks', 'install'], root);
+    vscode.window.showInformationMessage(`Claude Code hooks installed in: ${root}`);
   } catch (err: any) {
     if (err.code === 'ENOENT') showNotInstalled();
     else vscode.window.showErrorMessage(`Hooks install failed: ${err.message}`);
@@ -137,7 +153,7 @@ async function cmdInstallHooks(): Promise<void> {
 
 async function cmdTestComplete(): Promise<void> {
   try {
-    await run(['notify', 'complete']);
+    await run(['notify', 'complete'], getWorkspaceRoot());
   } catch (err: any) {
     if (err.code === 'ENOENT') showNotInstalled();
     else vscode.window.showErrorMessage(`Test failed: ${err.message}`);
@@ -146,7 +162,7 @@ async function cmdTestComplete(): Promise<void> {
 
 async function cmdTestPermission(): Promise<void> {
   try {
-    await run(['notify', 'permission']);
+    await run(['notify', 'permission'], getWorkspaceRoot());
   } catch (err: any) {
     if (err.code === 'ENOENT') showNotInstalled();
     else vscode.window.showErrorMessage(`Test failed: ${err.message}`);
@@ -154,11 +170,15 @@ async function cmdTestPermission(): Promise<void> {
 }
 
 async function cmdDoctor(): Promise<void> {
+  const root = requireWorkspaceRoot();
+  if (!root) return;
+
   outputChannel.clear();
   outputChannel.show(true);
+  outputChannel.appendLine(`Workspace: ${root}`);
   outputChannel.appendLine('Running ping-balloon doctor...\n');
 
-  const { stdout, stderr, err } = await capture(['doctor']);
+  const { stdout, stderr, err } = await capture(['doctor'], root);
   if (stdout) outputChannel.appendLine(stdout);
   if (stderr) outputChannel.appendLine(stderr);
 
